@@ -23,3 +23,14 @@ CREATE TABLE events (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (available_seats BETWEEN 0 AND total_seats)
 );
+
+CREATE TABLE bookings(
+  id SERIAL PRIMARY KEY,
+  event_id INT NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+  attendee_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  tickets_booked INT NOT NULL CHECK (tickets_booked >= 1),
+  total_price DECIMAL(10,2) NOT NULL CHECK (total_price >= 0),
+  status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
