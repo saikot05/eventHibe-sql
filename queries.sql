@@ -70,3 +70,33 @@ $$;
 
 CREATE TRIGGER trg_events_init_seats BEFORE INSERT ON events
 FOR EACH ROW EXECUTE FUNCTION events_init_seats();
+
+CREATE FUNCTION bookings_before_insert() RETURNS trigger
+LANGUAGE plpgsql AS 
+$$
+DECLARE
+    ev events%ROWTYPE;
+BEGIN
+    SELECT * INTO ev FROM events WHERE id = NEW.event_id FOR UPDATE;
+
+    IF ev.organizer_id = NEW.attendee_id THEN
+        RAISE EXCEPTION 'An organizer cannot book their own event';
+    END IF;
+
+    NEW.total_price := NEW.tickets_booked * ev.price;
+
+    IF NEW.status = 'confirmed' THEN
+        IF ev.available_seats < NEW.tickets_booked THEN
+            RAISE EXCEPTION 'Not enough seats: % available, % requested',
+                ev.available_seats, NEW.tickets_booked;
+        END IF;
+        UPDATE events
+           SET available_seats = available_seats - NEW.tickets_booked
+         WHERE id = NEW.event_id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_bookings_before_insert BEFORE INSERT ON bookings
+FOR EACH ROW EXECUTE FUNCTION bookings_before_insert();
