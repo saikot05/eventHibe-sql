@@ -34,3 +34,12 @@ CREATE TABLE bookings(
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE FUNCTION set_updated_at() RETURNS trigger 
+LANGUAGE plpgsql AS 
+$$
+BEGIN 
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
