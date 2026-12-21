@@ -141,3 +141,17 @@ INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status
   (1, 4, 1, 0, 'confirmed'),
   (1, 2, 2, 0, 'confirmed'),
   (2, 3, 1, 0, 'cancelled');
+
+-- Query 1: Booking history
+SELECT
+  b.id AS booking_id,
+  u.name AS attendee_name,
+  e.id AS event_id,
+  e.title AS event_title,
+  b.tickets_booked,
+  b.total_price,
+  b.status
+FROM bookings AS b
+INNER JOIN users AS u ON b.attendee_id = u.id
+INNER JOIN events AS e ON b.event_id = e.id
+ORDER BY b.id ASC;
