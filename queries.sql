@@ -119,3 +119,25 @@ $$;
 
 CREATE TRIGGER trg_bookings_before_update BEFORE UPDATE ON bookings
 FOR EACH ROW EXECUTE FUNCTION bookings_before_update();
+
+
+-- 1. Users 
+INSERT INTO users (name, email, password_hash, role) VALUES
+  ('Rahim Uddin', 'rahim@eventhive.test', 'hash_1', 'organizer'),
+  ('Karim Hasan', 'karim@eventhive.test', 'hash_2', 'organizer'),
+  ('Nusrat Jahan', 'nusrat@eventhive.test', 'hash_3', 'attendee'),
+  ('Tanvir Ahmed', 'tanvir@eventhive.test', 'hash_4', 'attendee');
+
+-- 2. Events 
+INSERT INTO events (title, description, category, event_date, location, total_seats, available_seats, price, organizer_id) VALUES
+  ('Dhaka Tech Summit', 'Annual developer summit', 'tech', '2027-02-10 10:00:00+06', 'Dhaka', 50, 0, 500.00, 1),
+  ('AI Hands-On Lab', 'Practical ML workshop', 'tech', '2027-02-01 09:00:00+06', 'Rajshahi', 30, 0, 300.00, 1),
+  ('Indie Music Night', 'Live acoustic session', 'music', '2027-03-05 18:00:00+06', 'Chattogram', 100, 0, 800.00, 2),
+  ('Startup Pitch Day', 'Seed stage demos', 'business', '2027-02-20 14:00:00+06', 'Dhaka', 40, 0, 200.00, 2);
+
+-- 3. Bookings 
+INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status) VALUES
+  (1, 3, 2, 0, 'confirmed'),
+  (1, 4, 1, 0, 'confirmed'),
+  (1, 2, 2, 0, 'confirmed'),
+  (2, 3, 1, 0, 'cancelled');
