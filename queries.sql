@@ -58,3 +58,15 @@ CREATE TRIGGER trg_bookings_updated_at
 BEFORE UPDATE ON bookings
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
+
+CREATE FUNCTION events_init_seats() RETURNS trigger
+LANGUAGE plpgsql AS 
+$$
+BEGIN
+    NEW.available_seats := NEW.total_seats;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_events_init_seats BEFORE INSERT ON events
+FOR EACH ROW EXECUTE FUNCTION events_init_seats();
