@@ -18,29 +18,30 @@ CREATE TABLE events (
     total_seats INT NOT NULL CHECK (total_seats > 0),
     available_seats INT NOT NULL,
     price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
-    organizer_id INT NOT NULL REFERENCES users(id),
+    organizer_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (available_seats BETWEEN 0 AND total_seats)
 );
 
-CREATE TABLE bookings(
-  id SERIAL PRIMARY KEY,
-  event_id INT NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
-  attendee_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  tickets_booked INT NOT NULL CHECK (tickets_booked >= 1),
-  total_price DECIMAL(10,2) NOT NULL CHECK (total_price >= 0),
-  status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+CREATE TABLE bookings (
+    id SERIAL PRIMARY KEY,
+    event_id INT NOT NULL REFERENCES events(id) ON DELETE RESTRICT,
+    attendee_id INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    tickets_booked INT NOT NULL CHECK (tickets_booked >= 1),
+    total_price DECIMAL(10,2) NOT NULL CHECK (total_price >= 0),
+    status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE FUNCTION set_updated_at() RETURNS trigger 
-LANGUAGE plpgsql AS 
+-- updated_at refresh
+CREATE FUNCTION set_updated_at() RETURNS trigger
+LANGUAGE plpgsql AS
 $$
-BEGIN 
-  NEW.updated_at := now();
-  RETURN NEW;
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
 END;
 $$;
 
@@ -59,8 +60,9 @@ BEFORE UPDATE ON bookings
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
 
+-- a new event starts with all seats available
 CREATE FUNCTION events_init_seats() RETURNS trigger
-LANGUAGE plpgsql AS 
+LANGUAGE plpgsql AS
 $$
 BEGIN
     NEW.available_seats := NEW.total_seats;
@@ -68,11 +70,14 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_events_init_seats BEFORE INSERT ON events
-FOR EACH ROW EXECUTE FUNCTION events_init_seats();
+CREATE TRIGGER trg_events_init_seats
+BEFORE INSERT ON events
+FOR EACH ROW
+EXECUTE FUNCTION events_init_seats();
 
+-- booking insert: organizer rule, price snapshot, seat check
 CREATE FUNCTION bookings_before_insert() RETURNS trigger
-LANGUAGE plpgsql AS 
+LANGUAGE plpgsql AS
 $$
 DECLARE
     ev events%ROWTYPE;
@@ -98,16 +103,27 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_bookings_before_insert BEFORE INSERT ON bookings
-FOR EACH ROW EXECUTE FUNCTION bookings_before_insert();
+CREATE TRIGGER trg_bookings_before_insert
+BEFORE INSERT ON bookings
+FOR EACH ROW
+EXECUTE FUNCTION bookings_before_insert();
 
+-- booking update: only status can change, cancelling releases seats
 CREATE FUNCTION bookings_before_update() RETURNS trigger
-LANGUAGE plpgsql AS 
+LANGUAGE plpgsql AS
 $$
 BEGIN
+    IF NEW.event_id       <> OLD.event_id
+       OR NEW.attendee_id    <> OLD.attendee_id
+       OR NEW.tickets_booked <> OLD.tickets_booked
+       OR NEW.total_price    <> OLD.total_price THEN
+        RAISE EXCEPTION 'Only the status of a booking can be changed; cancel and rebook instead';
+    END IF;
+
     IF OLD.status = 'cancelled' AND NEW.status = 'confirmed' THEN
         RAISE EXCEPTION 'A cancelled booking cannot be confirmed again';
     END IF;
+
     IF OLD.status = 'confirmed' AND NEW.status = 'cancelled' THEN
         UPDATE events
            SET available_seats = available_seats + OLD.tickets_booked
@@ -117,5 +133,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_bookings_before_update BEFORE UPDATE ON bookings
-FOR EACH ROW EXECUTE FUNCTION bookings_before_update();
+CREATE TRIGGER trg_bookings_before_update
+BEFORE UPDATE ON bookings
+FOR EACH ROW
+EXECUTE FUNCTION bookings_before_update();

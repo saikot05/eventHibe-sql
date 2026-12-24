@@ -182,7 +182,7 @@ Simple rules use declarative constraints. Rules that depend on another table or 
 | `trg_users_updated_at`, `trg_events_updated_at`, `trg_bookings_updated_at` | `BEFORE UPDATE` | Sets `updated_at = now()` on every change |
 | `trg_events_init_seats` | `BEFORE INSERT` on `events` | A new event starts with `available_seats = total_seats` |
 | `trg_bookings_before_insert` | `BEFORE INSERT` on `bookings` | Locks the event row, rejects an organizer booking their own event, calculates `total_price = tickets_booked x current price`, rejects the booking if seats are insufficient, and reduces `available_seats` |
-| `trg_bookings_before_update` | `BEFORE UPDATE` on `bookings` | Blocks changes to `event_id` and `tickets_booked`, blocks re-confirming a cancelled booking, and returns the seats when a confirmed booking is cancelled |
+| `trg_bookings_before_update` | `BEFORE UPDATE` on `bookings` | Allows only `status` to change (blocks edits to `event_id`, `attendee_id`, `tickets_booked` and `total_price`), blocks re-confirming a cancelled booking, and returns the seats when a confirmed booking is cancelled |
 
 ### Booking lifecycle
 
@@ -208,6 +208,7 @@ UPDATE status = 'cancelled'  ->  seats returned, row stays in history
 | Organizer rule and seat logic use triggers | They compare or update data in more than one table, which a `CHECK` cannot do. |
 | `SELECT ... FOR UPDATE` on the event row inside the booking trigger | Two people booking the last seats at the same time are processed one after the other, so seats are never oversold. |
 | `ON DELETE RESTRICT` on every foreign key | A user or event that has booking history cannot be deleted by accident. |
+| Only the `status` of a booking can be updated | Changing tickets, event, attendee or total after booking would break the seat count, the organizer rule or the price snapshot. A wrong booking is cancelled and booked again. |
 | Cancelling changes `status` and keeps the row | The assignment requires the booking history to stay. Reports exclude cancelled rows with a filter instead. |
 | No unique constraint on `(event_id, attendee_id)` | A user may book the same event more than once. |
 | `event_title` is not unique | Different events (for example 101 and 104) can share a title. Reports group by `id`. |
@@ -407,7 +408,7 @@ SELECT available_seats FROM events WHERE id = 101;
 SELECT total_price FROM bookings ORDER BY id DESC LIMIT 1;
 ROLLBACK;
 
--- Cancelling returns the seats (expected: 7 seats on event 101)
+-- Cancelling returns the seats (expected: 8 seats on event 101)
 BEGIN;
 UPDATE bookings SET status = 'cancelled' WHERE id = 1;
 SELECT available_seats FROM events WHERE id = 101;
@@ -425,6 +426,9 @@ INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price) VALUES
 
 -- Re-confirming a cancelled booking
 UPDATE bookings SET status = 'confirmed' WHERE id = 5;
+
+-- Changing anything except status
+UPDATE bookings SET tickets_booked = 5 WHERE id = 1;
 
 -- Invalid role
 INSERT INTO users (name, email, password_hash, role) VALUES ('X', 'x@example.com', 'h', 'admin');
