@@ -6,7 +6,7 @@ A PostgreSQL database for an event booking platform. It models users, events and
 ![Tables](https://img.shields.io/badge/tables-3-blue)
 ![Queries](https://img.shields.io/badge/queries-4%2F4%20verified-brightgreen)
 
-> **Assignment:** B8A3 · Batch 8 · Assignment 3 · Database Design and SQL Queries
+> **Assignment:** Assignment 3 · Database Design and SQL Queries
 
 ---
 
@@ -221,7 +221,7 @@ UPDATE status = 'cancelled'  ->  seats returned, row stays in history
 
 ## 8. Sample Data
 
-`seed.sql` loads the assignment dataset: **5 users, 7 events, 15 bookings**.
+[`seed.sql`](seed.sql) loads the assignment dataset: **5 users, 7 events, 15 bookings**.
 
 The data is a **historical snapshot**. Seat counts and booking totals are already final in it. For example, event 104 raised its price from 300 to 350 after booking 7, so earlier bookings keep their original totals.
 
